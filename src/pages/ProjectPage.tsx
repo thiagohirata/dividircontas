@@ -59,7 +59,7 @@ function ProjectPage() {
             const cost = valuePerPerson * family.members;
             const sent = payments.filter(p => p.from === family.id).reduce((acc, p) => acc + p.amount, 0);
             const received = payments.filter(p => p.to === family.id).reduce((acc, p) => acc + p.amount, 0);
-            return { ...family, balance: paid - cost - sent + received };
+            return { ...family, balance: paid - cost + sent - received };
         });
     }, [families, items, payments, valuePerPerson]);
 
@@ -300,8 +300,8 @@ function ProjectPage() {
                         <NumberInput
                             placeholder="Members"
                             value={family.members}
-                            onChange={(val) => handleFamilyChange(family.id, 'members', val || 1)}
-                            min={1}
+                            onChange={(val) => handleFamilyChange(family.id, 'members', val ?? 1)}
+                            min={0}
                         />
                         <ActionIcon color="red" onClick={() => handleRemoveFamily(family.id)}>
                             <IconTrash size={16} />
