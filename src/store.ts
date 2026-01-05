@@ -1,47 +1,104 @@
 
-import {create} from 'zustand';
+import { create } from 'zustand';
+import { persist, createJSONStorage } from 'zustand/middleware';
+import { v4 as uuidv4 } from 'uuid';
 
-export const useStore = create((set) => ({
-  projects: [],
-  addProject: (project) => set((state) => ({ projects: [...state.projects, project] })),
-  updatePersonName: (projectId, oldName, newName) => set((state) => {
-    const projects = state.projects.map(project => {
-      if (project.id === projectId) {
-        const newPeople = project.people.map(person => person === oldName ? newName : person);
-        const newItems = project.items.map(item => {
-          if (item.paidBy === oldName) {
-            return { ...item, paidBy: newName };
-          }
-          return item;
-        });
-        return { ...project, people: newPeople, items: newItems };
-      }
-      return project;
-    });
-    return { projects };
-  }),
-  updateProjectPeople: (projectId, newPeople) => set((state) => ({
-    projects: state.projects.map(project =>
-      project.id === projectId ? { ...project, people: newPeople } : project
-    ),
-  })),
-  updateItem: (projectId, itemId, updatedItem) => set((state) => ({
-    projects: state.projects.map(project =>
-      project.id === projectId
-        ? {
-            ...project,
-            items: project.items.map(item =>
-              item.id === itemId ? { ...item, ...updatedItem } : item
+const updateTimestamp = (project) => ({
+    ...project,
+    lastUpdated: new Date().toISOString(),
+});
+
+export const useStore = create(
+  persist(
+    (set) => ({
+        projects: [],
+        addProject: (project) => {
+            const newProject = {
+                ...project,
+                id: uuidv4(),
+                families: project.families || [],
+                items: project.items || [],
+                lastUpdated: new Date().toISOString(),
+            };
+            set((state) => ({ projects: [...state.projects, newProject] }));
+            return newProject;
+        },
+
+        updateProject: (projectId, updatedProject) => set((state) => ({
+            projects: state.projects.map(p => p.id === projectId ? updateTimestamp({ ...p, ...updatedProject }) : p)
+        })),
+
+        updateFamily: (projectId, familyId, updatedFamily) => set((state) => ({
+            projects: state.projects.map(project =>
+                project.id === projectId
+                    ? updateTimestamp({
+                        ...project,
+                        families: project.families.map(family =>
+                            family.id === familyId ? { ...family, ...updatedFamily } : family
+                        ),
+                      })
+                    : project
             ),
-          }
-        : project
-    ),
-  })),
-  deleteItem: (projectId, itemId) => set((state) => ({
-    projects: state.projects.map(project =>
-      project.id === projectId
-        ? { ...project, items: project.items.filter(item => item.id !== itemId) }
-        : project
-    ),
-  })),
-}));
+        })),
+
+        addFamily: (projectId, familyName) => set((state) => ({
+            projects: state.projects.map(project =>
+                project.id === projectId
+                    ? updateTimestamp({
+                        ...project,
+                        families: [...project.families, { id: uuidv4(), name: familyName, members: 1 }],
+                      })
+                    : project
+            ),
+        })),
+
+        removeFamily: (projectId, familyId) => set((state) => ({
+            projects: state.projects.map(project =>
+                project.id === projectId
+                    ? updateTimestamp({
+                        ...project,
+                        families: project.families.filter(f => f.id !== familyId),
+                        items: project.items.map(item => item.paidBy === familyId ? {...item, paidBy: null} : item)
+                      })
+                    : project
+            ),
+        })),
+        
+        addItem: (projectId, item) => set((state) => ({
+            projects: state.projects.map(project =>
+                project.id === projectId
+                    ? updateTimestamp({
+                        ...project,
+                        items: [...project.items, { ...item, id: uuidv4() }],
+                      })
+                    : project
+            ),
+        })),
+
+        updateItem: (projectId, itemId, updatedItem) => set((state) => ({
+            projects: state.projects.map(project =>
+                project.id === projectId
+                    ? updateTimestamp({
+                        ...project,
+                        items: project.items.map(item =>
+                            item.id === itemId ? { ...item, ...updatedItem } : item
+                        ),
+                      })
+                    : project
+            ),
+        })),
+
+        deleteItem: (projectId, itemId) => set((state) => ({
+            projects: state.projects.map(project =>
+                project.id === projectId
+                    ? updateTimestamp({ ...project, items: project.items.filter(item => item.id !== itemId) })
+                    : project
+            ),
+        })),
+    }),
+    {
+      name: 'bill-splitting-storage', // name in localStorage
+      storage: createJSONStorage(() => localStorage),
+    }
+  )
+);

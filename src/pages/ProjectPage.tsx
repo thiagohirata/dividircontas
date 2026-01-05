@@ -1,216 +1,242 @@
 
 import { useParams } from 'react-router-dom';
 import { useStore } from '../store';
-import { useState } from 'react';
-import { v4 as uuidv4 } from 'uuid';
-import { Card, Title, Text, Button, Modal, TextInput, NumberInput, Select, MultiSelect, Table, Container, Group, Badge, ActionIcon, TagsInput } from '@mantine/core';
+import { useState, useMemo, useEffect } from 'react';
+import { Card, Title, Text, Button, Modal, TextInput, NumberInput, Select, MultiSelect, Table, Container, Group, Badge, ActionIcon, SimpleGrid } from '@mantine/core';
 import { IconPencil, IconTrash } from '@tabler/icons-react';
 
 function ProjectPage() {
-  const { id } = useParams();
-  const { projects, updatePersonName, updateProjectPeople, updateItem, deleteItem } = useStore();
-  const project = projects.find((p) => p.id === id);
+    const { id: projectId } = useParams();
+    const { projects, updateProject, addItem, updateItem, deleteItem } = useStore();
+    const project = useStore(state => state.projects.find(p => p.id === projectId));
 
-  // Add/Edit Item Modal
-  const [itemModalOpened, setItemModalOpened] = useState(false);
-  const [isEditing, setIsEditing] = useState(false);
-  const [editingItem, setEditingItem] = useState(null);
-  const [description, setDescription] = useState('');
-  const [value, setValue] = useState(0);
-  const [paidBy, setPaidBy] = useState(project ? project.people[0] : '');
-  const [tags, setTags] = useState([]);
+    // Item Modal State
+    const [itemModalOpened, setItemModalOpened] = useState(false);
+    const [isEditingItem, setIsEditingItem] = useState(false);
+    const [editingItem, setEditingItem] = useState(null);
+    const [description, setDescription] = useState('');
+    const [value, setValue] = useState(0);
+    const [paidBy, setPaidBy] = useState(null);
+    const [tags, setTags] = useState([]);
 
-  // Rename Person Modal
-  const [renameModalOpened, setRenameModalOpened] = useState(false);
-  const [personToRename, setPersonToRename] = useState('');
-  const [newPersonName, setNewPersonName] = useState('');
+    // Families Modal State
+    const [familiesModalOpened, setFamiliesModalOpened] = useState(false);
+    const [editedFamilies, setEditedFamilies] = useState([]);
+    const [newFamilyName, setNewFamilyName] = useState('');
 
-  // Edit People Modal
-  const [peopleModalOpened, setPeopleModalOpened] = useState(false);
-  const [people, setPeople] = useState(project ? project.people : []);
+    useEffect(() => {
+        if (project) {
+            setPaidBy(project.families.length > 0 ? project.families[0].id : null);
+        }
+    }, [project]);
 
-
-  if (!project) {
-    return <div>Project not found</div>;
-  }
-
-  const allTags = [...new Set(project.items.flatMap((item) => item.tags))];
-
-  const handleOpenAddItemModal = () => {
-    setIsEditing(false);
-    setEditingItem(null);
-    setDescription('');
-    setValue(0);
-    setPaidBy(project.people[0]);
-    setTags([]);
-    setItemModalOpened(true);
-  };
-
-  const handleOpenEditItemModal = (item) => {
-    setIsEditing(true);
-    setEditingItem(item);
-    setDescription(item.description);
-    setValue(item.value);
-    setPaidBy(item.paidBy);
-    setTags(item.tags);
-    setItemModalOpened(true);
-  };
-
-  const handleItemSubmit = () => {
-    if (isEditing && editingItem) {
-      updateItem(project.id, editingItem.id, { description, value, paidBy, tags });
-    } else {
-      const newItem = { id: uuidv4(), description, value, paidBy, tags };
-      project.items.push(newItem); // This is a temporary solution, ideally the store should handle adding
+    if (!project) {
+        return <Container pt="xl"><Text>Project not found or is loading...</Text></Container>;
     }
-    setItemModalOpened(false);
-  };
 
-  const handleDeleteItem = (itemId) => {
-    if (window.confirm('Are you sure you want to delete this item?')) {
-      deleteItem(project.id, itemId);
-    }
-  };
+    const { families, items } = project;
 
-  const handleOpenRenameModal = (person) => {
-    setPersonToRename(person);
-    setNewPersonName(person);
-    setRenameModalOpened(true);
-  };
+    const totalMembers = useMemo(() => families.reduce((acc, f) => acc + f.members, 0), [families]);
+    const totalValue = useMemo(() => items.reduce((acc, i) => acc + i.value, 0), [items]);
+    const valuePerPerson = totalMembers > 0 ? totalValue / totalMembers : 0;
 
-  const handleRenamePerson = () => {
-    if (newPersonName.trim() && newPersonName.trim() !== personToRename) {
-      updatePersonName(project.id, personToRename, newPersonName.trim());
-    }
-    setRenameModalOpened(false);
-  };
+    const balances = useMemo(() => {
+        return families.map(family => {
+            const paid = items.filter(item => item.paidBy === family.id).reduce((acc, item) => acc + item.value, 0);
+            const cost = valuePerPerson * family.members;
+            return { ...family, balance: paid - cost };
+        });
+    }, [families, items, valuePerPerson]);
 
-  const handleOpenPeopleModal = () => {
-    setPeople(project.people);
-    setPeopleModalOpened(true);
-  };
+    const familyNameMap = useMemo(() => Object.fromEntries(families.map(f => [f.id, f.name])), [families]);
 
-  const handleUpdatePeople = () => {
-    updateProjectPeople(project.id, people);
-    setPeopleModalOpened(false);
-  };
+    // ITEM MODAL HANDLERS
+    const handleOpenAddItemModal = () => {
+        setIsEditingItem(false);
+        setEditingItem(null);
+        setDescription('');
+        setValue(0);
+        setPaidBy(families.length > 0 ? families[0].id : null);
+        setTags([]);
+        setItemModalOpened(true);
+    };
 
-  const totalValue = project.items.reduce((acc, item) => acc + item.value, 0);
-  const perPerson = totalValue / (project.people.length || 1);
+    const handleOpenEditItemModal = (item) => {
+        setIsEditingItem(true);
+        setEditingItem(item);
+        setDescription(item.description);
+        setValue(item.value);
+        setPaidBy(item.paidBy);
+        setTags(item.tags);
+        setItemModalOpened(true);
+    };
 
-  const balances = project.people.map(person => {
-    const paid = project.items.filter(item => item.paidBy === person).reduce((acc, item) => acc + item.value, 0);
-    return { person, balance: paid - perPerson };
-  });
+    const handleItemSubmit = () => {
+        const itemData = { description, value, paidBy, tags };
+        if (isEditingItem && editingItem) {
+            updateItem(projectId, editingItem.id, itemData);
+        } else {
+            addItem(projectId, itemData);
+        }
+        setItemModalOpened(false);
+    };
 
-  return (
-    <Container size="md" style={{ marginTop: '2rem' }}>
-      <Card shadow="sm" p="lg">
-        <Title order={1} align="center" mb="lg">
-          {project.name}
-        </Title>
+    // FAMILY MODAL HANDLERS
+    const handleOpenFamiliesModal = () => {
+        setEditedFamilies(JSON.parse(JSON.stringify(project.families)));
+        setFamiliesModalOpened(true);
+    };
 
-        <Group position="apart" mb="md">
-          <Title order={3}>People</Title>
-          <Button onClick={handleOpenPeopleModal}>Edit People</Button>
-        </Group>
-        <Table mb="lg">
-          <thead>
-            <tr>
-              <th>Person</th>
-              <th>Balance</th>
-            </tr>
-          </thead>
-          <tbody>
-            {balances.map(({ person, balance }) => (
-              <tr key={person}>
-                <td onClick={() => handleOpenRenameModal(person)} style={{ cursor: 'pointer' }}>
-                  {person} <ActionIcon size="sm"><IconPencil size={14} /></ActionIcon>
-                </td>
-                <td style={{ color: balance >= 0 ? 'green' : 'red' }}>
-                  {balance.toFixed(2)}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </Table>
+    const handleFamilyChange = (familyId, field, value) => {
+        setEditedFamilies(editedFamilies.map(f => f.id === familyId ? { ...f, [field]: value } : f));
+    };
 
-        <Group position="apart" mb="md">
-          <Title order={3}>Items</Title>
-          <Button onClick={handleOpenAddItemModal}>Add Item</Button>
-        </Group>
+    const handleAddNewFamily = () => {
+        if (newFamilyName.trim() !== '') {
+            const newFamily = { id: `new-${Date.now()}`, name: newFamilyName, members: 1 }; // Temp ID
+            setEditedFamilies([...editedFamilies, newFamily]);
+            setNewFamilyName('');
+        }
+    };
 
-        {project.items.length === 0 ? (
-          <Text align="center">No items yet. Add one!</Text>
-        ) : (
-          <Table>
-            <thead>
-              <tr>
-                <th>Description</th>
-                <th>Value</th>
-                <th>Paid By</th>
-                <th>Tags</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {project.items.map(item => (
-                <tr key={item.id}>
-                  <td>{item.description}</td>
-                  <td>{item.value.toFixed(2)}</td>
-                  <td>{item.paidBy}</td>
-                  <td>{item.tags.map(tag => <Badge key={tag} mr={5}>{tag}</Badge>)}</td>
-                  <td>
-                    <Group spacing="xs">
-                      <ActionIcon onClick={() => handleOpenEditItemModal(item)}><IconPencil size={16} /></ActionIcon>
-                      <ActionIcon onClick={() => handleDeleteItem(item.id)} color="red"><IconTrash size={16} /></ActionIcon>
-                    </Group>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-            <tfoot>
-              <tr>
-                <td><b>Total</b></td>
-                <td><b>{totalValue.toFixed(2)}</b></td>
-                <td colSpan={3}></td>
-              </tr>
-            </tfoot>
-          </Table>
-        )}
-      </Card>
+    const handleRemoveFamily = (familyId) => {
+        setEditedFamilies(editedFamilies.filter(f => f.id !== familyId));
+    };
 
-      {/* Add/Edit Item Modal */}
-      <Modal opened={itemModalOpened} onClose={() => setItemModalOpened(false)} title={isEditing ? 'Edit Item' : 'Add New Item'}>
-        <TextInput label="Description" placeholder="Enter item description" value={description} onChange={(e) => setDescription(e.currentTarget.value)} required mb="md" />
-        <NumberInput label="Value" value={value} onChange={(val) => setValue(val || 0)} min={0} precision={2} required mb="md" />
-        <Select label="Paid By" data={project.people} value={paidBy} onChange={(val) => setPaidBy(val || project.people[0])} required mb="md" />
-        <MultiSelect label="Tags" data={allTags} value={tags} onChange={setTags} creatable searchable getCreateLabel={(query) => `+ Create ${query}`} mb="lg" />
-        <Button onClick={handleItemSubmit} fullWidth>
-          {isEditing ? 'Save Changes' : 'Add Item'}
-        </Button>
-      </Modal>
+    const handleSaveFamilies = () => {
+        updateProject(projectId, { families: editedFamilies });
+        setFamiliesModalOpened(false);
+    };
 
-      {/* Rename Person Modal */}
-      <Modal opened={renameModalOpened} onClose={() => setRenameModalOpened(false)} title="Rename Person">
-        <TextInput label="New Name" value={newPersonName} onChange={(event) => setNewPersonName(event.currentTarget.value)} placeholder="Enter the new name" required />
-        <Button onClick={handleRenamePerson} fullWidth mt="md">Save</Button>
-      </Modal>
+    const allTags = [...new Set(items.flatMap((item) => item.tags))];
 
-      {/* Edit People Modal */}
-      <Modal opened={peopleModalOpened} onClose={() => setPeopleModalOpened(false)} title="Edit People">
-          <TagsInput
-            label="People"
-            value={people}
-            onChange={setPeople}
-            placeholder="Add or remove people"
-            mb="md"
-          />
-        <Button onClick={handleUpdatePeople} fullWidth>Save</Button>
-      </Modal>
+    return (
+        <Container size="md" style={{ marginTop: '2rem' }}>
+            <Card shadow="sm" p="lg">
+                <Title order={1} align="center" mb="lg">
+                    {project.name}
+                </Title>
 
-    </Container>
-  );
+                <Group position="apart" mb="md">
+                    <Title order={3}>Families</Title>
+                    <Button onClick={handleOpenFamiliesModal}>Manage Families</Button>
+                </Group>
+                <Table mb="lg">
+                    <thead>
+                        <tr>
+                            <th>Family</th>
+                            <th>Members</th>
+                            <th>Balance</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {balances.map((family) => (
+                            <tr key={family.id}>
+                                <td>{family.name}</td>
+                                <td>{family.members}</td>
+                                <td style={{ color: family.balance >= 0 ? 'green' : 'red' }}>
+                                    {family.balance.toFixed(2)}
+                                </td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </Table>
+
+                <Group position="apart" mb="md">
+                    <Title order={3}>Items</Title>
+                    <Button onClick={handleOpenAddItemModal}>Add Item</Button>
+                </Group>
+
+                {items.length === 0 ? (
+                    <Text align="center">No items yet. Add one!</Text>
+                ) : (
+                    <Table>
+                        <thead>
+                            <tr>
+                                <th>Description</th>
+                                <th>Value</th>
+                                <th>Paid By</th>
+                                <th>Tags</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {items.map(item => (
+                                <tr key={item.id}>
+                                    <td>{item.description}</td>
+                                    <td>{item.value.toFixed(2)}</td>
+                                    <td>{familyNameMap[item.paidBy] || 'N/A'}</td>
+                                    <td>{item.tags.map(tag => <Badge key={tag} mr={5}>{tag}</Badge>)}</td>
+                                    <td>
+                                        <Group spacing="xs">
+                                            <ActionIcon onClick={() => handleOpenEditItemModal(item)}><IconPencil size={16} /></ActionIcon>
+                                            <ActionIcon onClick={() => deleteItem(projectId, item.id)} color="red"><IconTrash size={16} /></ActionIcon>
+                                        </Group>
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                        <tfoot>
+                            <tr>
+                                <td><b>Total</b></td>
+                                <td><b>{totalValue.toFixed(2)}</b></td>
+                                <td colSpan={3}></td>
+                            </tr>
+                        </tfoot>
+                    </Table>
+                )}
+            </Card>
+
+            {/* Item Modals */}
+            <Modal opened={itemModalOpened} onClose={() => setItemModalOpened(false)} title={isEditingItem ? 'Edit Item' : 'Add New Item'}>
+                 <TextInput label="Description" placeholder="Enter item description" value={description} onChange={(e) => setDescription(e.currentTarget.value)} required mb="md" />
+                 <NumberInput label="Value" value={value} onChange={(val) => setValue(val || 0)} min={0} precision={2} required mb="md" />
+                 <Select
+                    label="Paid By"
+                    data={families.map(f => ({ value: f.id, label: f.name }))}
+                    value={paidBy}
+                    onChange={setPaidBy}
+                    required
+                    mb="md"
+                 />
+                 <MultiSelect label="Tags" data={allTags} value={tags} onChange={setTags} creatable searchable getCreateLabel={(query) => `+ Create ${query}`} mb="lg" />
+                 <Button onClick={handleItemSubmit} fullWidth>
+                     {isEditingItem ? 'Save Changes' : 'Add Item'}
+                 </Button>
+            </Modal>
+
+            {/* Manage Families Modal */}
+            <Modal opened={familiesModalOpened} onClose={() => setFamiliesModalOpened(false)} title="Manage Families" size="lg">
+                {editedFamilies.map((family) => (
+                    <SimpleGrid key={family.id} cols={3} spacing="sm" mb="sm" verticalSpacing="xs">
+                        <TextInput
+                            placeholder="Family Name"
+                            value={family.name}
+                            onChange={(e) => handleFamilyChange(family.id, 'name', e.currentTarget.value)}
+                        />
+                        <NumberInput
+                            placeholder="Members"
+                            value={family.members}
+                            onChange={(val) => handleFamilyChange(family.id, 'members', val || 1)}
+                            min={1}
+                        />
+                        <ActionIcon color="red" onClick={() => handleRemoveFamily(family.id)}>
+                            <IconTrash size={16} />
+                        </ActionIcon>
+                    </SimpleGrid>
+                ))}
+                <Group grow mt="md">
+                    <TextInput
+                        placeholder="New Family Name"
+                        value={newFamilyName}
+                        onChange={(e) => setNewFamilyName(e.currentTarget.value)}
+                    />
+                    <Button onClick={handleAddNewFamily}>Add Family</Button>
+                </Group>
+                <Button onClick={handleSaveFamilies} fullWidth mt="xl">Save Changes</Button>
+            </Modal>
+        </Container>
+    );
 }
 
 export default ProjectPage;
