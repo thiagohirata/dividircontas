@@ -18,6 +18,7 @@ export const useStore = create(
                 id: uuidv4(),
                 families: project.families || [],
                 items: project.items || [],
+                payments: project.payments || [],
                 lastUpdated: new Date().toISOString(),
             };
             set((state) => ({ projects: [...state.projects, newProject] }));
@@ -58,7 +59,8 @@ export const useStore = create(
                     ? updateTimestamp({
                         ...project,
                         families: project.families.filter(f => f.id !== familyId),
-                        items: project.items.map(item => item.paidBy === familyId ? {...item, paidBy: null} : item)
+                        items: project.items.map(item => item.paidBy === familyId ? {...item, paidBy: null} : item),
+                        payments: project.payments.filter(p => p.from !== familyId && p.to !== familyId),
                       })
                     : project
             ),
@@ -95,9 +97,41 @@ export const useStore = create(
                     : project
             ),
         })),
+
+        addPayment: (projectId, payment) => set((state) => ({
+            projects: state.projects.map(project =>
+                project.id === projectId
+                    ? updateTimestamp({
+                        ...project,
+                        payments: [...project.payments, { ...payment, id: uuidv4() }],
+                      })
+                    : project
+            ),
+        })),
+
+        updatePayment: (projectId, paymentId, updatedPayment) => set((state) => ({
+            projects: state.projects.map(project =>
+                project.id === projectId
+                    ? updateTimestamp({
+                        ...project,
+                        payments: project.payments.map(payment =>
+                            payment.id === paymentId ? { ...payment, ...updatedPayment } : payment
+                        ),
+                      })
+                    : project
+            ),
+        })),
+
+        deletePayment: (projectId, paymentId) => set((state) => ({
+            projects: state.projects.map(project =>
+                project.id === projectId
+                    ? updateTimestamp({ ...project, payments: project.payments.filter(payment => payment.id !== paymentId) })
+                    : project
+            ),
+        })),
     }),
     {
-      name: 'bill-splitting-storage', // name in localStorage
+      name: 'bill-splitting-storage',
       storage: createJSONStorage(() => localStorage),
     }
   )

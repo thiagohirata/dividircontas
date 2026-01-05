@@ -2,12 +2,12 @@
 import { useParams } from 'react-router-dom';
 import { useStore } from '../store';
 import { useState, useMemo, useEffect } from 'react';
-import { Card, Title, Text, Button, Modal, TextInput, NumberInput, Select, MultiSelect, Table, Container, Group, Badge, ActionIcon, SimpleGrid } from '@mantine/core';
+import { Card, Title, Text, Button, Modal, TextInput, NumberInput, Select, MultiSelect, Table, Container, Group, Badge, ActionIcon, SimpleGrid, Switch } from '@mantine/core';
 import { IconPencil, IconTrash } from '@tabler/icons-react';
 
 function ProjectPage() {
     const { id: projectId } = useParams();
-    const { projects, updateProject, addItem, updateItem, deleteItem } = useStore();
+    const { projects, updateProject, addItem, updateItem, deleteItem, addPayment, updatePayment, deletePayment } = useStore();
     const project = useStore(state => state.projects.find(p => p.id === projectId));
 
     // Item Modal State
@@ -24,9 +24,22 @@ function ProjectPage() {
     const [editedFamilies, setEditedFamilies] = useState([]);
     const [newFamilyName, setNewFamilyName] = useState('');
 
+    // Payment Modal State
+    const [paymentModalOpened, setPaymentModalOpened] = useState(false);
+    const [isEditingPayment, setIsEditingPayment] = useState(false);
+    const [editingPayment, setEditingPayment] = useState(null);
+    const [paymentFrom, setPaymentFrom] = useState(null);
+    const [paymentTo, setPaymentTo] = useState(null);
+    const [paymentAmount, setPaymentAmount] = useState(0);
+    const [paymentPaid, setPaymentPaid] = useState(false);
+
     useEffect(() => {
         if (project) {
-            setPaidBy(project.families.length > 0 ? project.families[0].id : null);
+            if (project.families.length > 0) {
+                setPaidBy(project.families[0].id);
+                setPaymentFrom(project.families[0].id);
+                setPaymentTo(project.families.length > 1 ? project.families[1].id : null);
+            }
         }
     }, [project]);
 
@@ -34,7 +47,7 @@ function ProjectPage() {
         return <Container pt="xl"><Text>Project not found or is loading...</Text></Container>;
     }
 
-    const { families, items } = project;
+    const { families, items, payments } = project;
 
     const totalMembers = useMemo(() => families.reduce((acc, f) => acc + f.members, 0), [families]);
     const totalValue = useMemo(() => items.reduce((acc, i) => acc + i.value, 0), [items]);
@@ -44,9 +57,11 @@ function ProjectPage() {
         return families.map(family => {
             const paid = items.filter(item => item.paidBy === family.id).reduce((acc, item) => acc + item.value, 0);
             const cost = valuePerPerson * family.members;
-            return { ...family, balance: paid - cost };
+            const sent = payments.filter(p => p.from === family.id).reduce((acc, p) => acc + p.amount, 0);
+            const received = payments.filter(p => p.to === family.id).reduce((acc, p) => acc + p.amount, 0);
+            return { ...family, balance: paid - cost - sent + received };
         });
-    }, [families, items, valuePerPerson]);
+    }, [families, items, payments, valuePerPerson]);
 
     const familyNameMap = useMemo(() => Object.fromEntries(families.map(f => [f.id, f.name])), [families]);
 
@@ -108,7 +123,38 @@ function ProjectPage() {
         setFamiliesModalOpened(false);
     };
 
-    const allTags = [...new Set(items.flatMap((item) => item.tags))];
+    // PAYMENT MODAL HANDLERS
+    const handleOpenAddPaymentModal = () => {
+        setIsEditingPayment(false);
+        setEditingPayment(null);
+        setPaymentFrom(families.length > 0 ? families[0].id : null);
+        setPaymentTo(families.length > 1 ? families[1].id : null);
+        setPaymentAmount(0);
+        setPaymentPaid(false);
+        setPaymentModalOpened(true);
+    };
+
+    const handleOpenEditPaymentModal = (payment) => {
+        setIsEditingPayment(true);
+        setEditingPayment(payment);
+        setPaymentFrom(payment.from);
+        setPaymentTo(payment.to);
+        setPaymentAmount(payment.amount);
+        setPaymentPaid(payment.paid);
+        setPaymentModalOpened(true);
+    };
+
+    const handlePaymentSubmit = () => {
+        const paymentData = { from: paymentFrom, to: paymentTo, amount: paymentAmount, paid: paymentPaid };
+        if (isEditingPayment && editingPayment) {
+            updatePayment(projectId, editingPayment.id, paymentData);
+        } else {
+            addPayment(projectId, paymentData);
+        }
+        setPaymentModalOpened(false);
+    };
+
+    const allTags = [...new Set(['Food', 'Alcohol', ...items.flatMap((item) => item.tags)])];
 
     return (
         <Container size="md" style={{ marginTop: '2rem' }}>
@@ -185,24 +231,61 @@ function ProjectPage() {
                         </tfoot>
                     </Table>
                 )}
+
+                <Group position="apart" mb="md" mt="xl">
+                    <Title order={3}>Payments</Title>
+                    <Button onClick={handleOpenAddPaymentModal}>Add Payment</Button>
+                </Group>
+
+                {payments.length === 0 ? (
+                    <Text align="center">No payments yet.</Text>
+                ) : (
+                    <Table>
+                        <thead>
+                            <tr>
+                                <th>From</th>
+                                <th>To</th>
+                                <th>Amount</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {payments.map(p => (
+                                <tr key={p.id}>
+                                    <td>{familyNameMap[p.from]}</td>
+                                    <td>{familyNameMap[p.to]}</td>
+                                    <td>{p.amount.toFixed(2)}</td>
+                                    <td>{p.paid ? <Badge color="green">Paid</Badge> : <Badge color="orange">Pending</Badge>}</td>
+                                    <td>
+                                        <Group spacing="xs">
+                                            <ActionIcon onClick={() => handleOpenEditPaymentModal(p)}><IconPencil size={16} /></ActionIcon>
+                                            <ActionIcon onClick={() => deletePayment(projectId, p.id)} color="red"><IconTrash size={16} /></ActionIcon>
+                                        </Group>
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </Table>
+                )}
             </Card>
 
-            {/* Item Modals */}
+            {/* Item Modal */}
             <Modal opened={itemModalOpened} onClose={() => setItemModalOpened(false)} title={isEditingItem ? 'Edit Item' : 'Add New Item'}>
-                 <TextInput label="Description" placeholder="Enter item description" value={description} onChange={(e) => setDescription(e.currentTarget.value)} required mb="md" />
-                 <NumberInput label="Value" value={value} onChange={(val) => setValue(val || 0)} min={0} precision={2} required mb="md" />
-                 <Select
+                <TextInput label="Description" placeholder="Enter item description" value={description} onChange={(e) => setDescription(e.currentTarget.value)} required mb="md" />
+                <NumberInput label="Value" value={value} onChange={(val) => setValue(val || 0)} min={0} precision={2} required mb="md" />
+                <Select
                     label="Paid By"
                     data={families.map(f => ({ value: f.id, label: f.name }))}
                     value={paidBy}
                     onChange={setPaidBy}
                     required
                     mb="md"
-                 />
-                 <MultiSelect label="Tags" data={allTags} value={tags} onChange={setTags} creatable searchable getCreateLabel={(query) => `+ Create ${query}`} mb="lg" />
-                 <Button onClick={handleItemSubmit} fullWidth>
-                     {isEditingItem ? 'Save Changes' : 'Add Item'}
-                 </Button>
+                />
+                <MultiSelect label="Tags" data={allTags} value={tags} onChange={setTags} creatable searchable getCreateLabel={(query) => `+ Create ${query}`} mb="lg" />
+                <Button onClick={handleItemSubmit} fullWidth>
+                    {isEditingItem ? 'Save Changes' : 'Add Item'}
+                </Button>
             </Modal>
 
             {/* Manage Families Modal */}
@@ -234,6 +317,31 @@ function ProjectPage() {
                     <Button onClick={handleAddNewFamily}>Add Family</Button>
                 </Group>
                 <Button onClick={handleSaveFamilies} fullWidth mt="xl">Save Changes</Button>
+            </Modal>
+
+            {/* Payment Modal */}
+            <Modal opened={paymentModalOpened} onClose={() => setPaymentModalOpened(false)} title={isEditingPayment ? 'Edit Payment' : 'Add New Payment'}>
+                <Select
+                    label="From"
+                    data={families.map(f => ({ value: f.id, label: f.name }))}
+                    value={paymentFrom}
+                    onChange={setPaymentFrom}
+                    required
+                    mb="md"
+                />
+                <Select
+                    label="To"
+                    data={families.map(f => ({ value: f.id, label: f.name }))}
+                    value={paymentTo}
+                    onChange={setPaymentTo}
+                    required
+                    mb="md"
+                />
+                <NumberInput label="Amount" value={paymentAmount} onChange={(val) => setPaymentAmount(val || 0)} min={0} precision={2} required mb="md" />
+                <Switch label="Paid" checked={paymentPaid} onChange={(e) => setPaymentPaid(e.currentTarget.checked)} mb="lg" />
+                <Button onClick={handlePaymentSubmit} fullWidth>
+                    {isEditingPayment ? 'Save Changes' : 'Add Payment'}
+                </Button>
             </Modal>
         </Container>
     );
