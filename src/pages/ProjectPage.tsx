@@ -1,10 +1,9 @@
-
 import { useParams } from 'react-router-dom';
 import { useStore } from '../store';
 import { useState, useMemo, useEffect } from 'react';
-import { Card, Title, Text, Button, Modal, TextInput, NumberInput, Select, MultiSelect, Table, Container, Group, Badge, ActionIcon, SimpleGrid, Switch } from '@mantine/core';
+import { Card, Title, Text, Button, Modal, TextInput, NumberInput, Select, MultiSelect, Table, Container, Group, Badge, ActionIcon, SimpleGrid, Switch, List } from '@mantine/core';
 import { useClipboard } from '@mantine/hooks';
-import { IconPencil, IconTrash, IconBraces, IconSettings, IconCirclePlus } from '@tabler/icons-react';
+import { IconTrash, IconBraces, IconSettings, IconCirclePlus } from '@tabler/icons-react';
 
 const formatCurrency = (amount) => {
     return new Intl.NumberFormat('pt-BR', {
@@ -15,7 +14,7 @@ const formatCurrency = (amount) => {
 
 function ProjectPage() {
     const { id: projectId } = useParams();
-    const { projects, updateProject, addItem, updateItem, deleteItem, addPayment, updatePayment, deletePayment, getProjectAsState } = useStore();
+    const { projects, updateProject, clearPayments, addItem, updateItem, deleteItem, addPayment, updatePayment, deletePayment, getProjectAsState } = useStore();
     const project = useStore(state => state.projects.find(p => p.id === projectId));
     const clipboard = useClipboard({ timeout: 500 });
 
@@ -62,15 +61,62 @@ function ProjectPage() {
     const totalValue = useMemo(() => items.reduce((acc, i) => acc + i.value, 0), [items]);
     const valuePerPerson = totalMembers > 0 ? totalValue / totalMembers : 0;
 
-    const balances = useMemo(() => {
+    const familyDetails = useMemo(() => {
         return families.map(family => {
-            const paid = items.filter(item => item.paidBy === family.id).reduce((acc, item) => acc + item.value, 0);
-            const cost = valuePerPerson * family.members;
-            const sent = payments.filter(p => p.from === family.id).reduce((acc, p) => acc + p.amount, 0);
-            const received = payments.filter(p => p.to === family.id).reduce((acc, p) => acc + p.amount, 0);
-            return { ...family, balance: paid - cost + sent - received };
+            const totalPaid = items
+                .filter(item => item.paidBy === family.id)
+                .reduce((acc, item) => acc + item.value, 0);
+
+            const familyCost = valuePerPerson * family.members;
+
+            const paymentsSent = payments
+                .filter(p => p.from === family.id)
+                .reduce((acc, p) => acc + p.amount, 0);
+
+            const paymentsReceived = payments
+                .filter(p => p.to === family.id)
+                .reduce((acc, p) => acc + p.amount, 0);
+
+            const initialBalance = totalPaid - familyCost;
+            const finalBalance = initialBalance + paymentsSent - paymentsReceived;
+
+            return {
+                ...family,
+                totalPaid,
+                familyCost,
+                initialBalance,
+                finalBalance,
+            };
         });
     }, [families, items, payments, valuePerPerson]);
+
+    const paymentSummary = useMemo(() => {
+        const toPay = familyDetails.filter(f => Math.round(f.finalBalance * 100) < 0).map(f => ({ ...f, amount: -f.finalBalance }));
+        const toReceive = familyDetails.filter(f => Math.round(f.finalBalance * 100) > 0).map(f => ({ ...f, amount: f.finalBalance }));
+
+        // Simplified transaction calculation
+        let transactions = [];
+        let payers = [...toPay];
+        let receivers = [...toReceive];
+
+        while (payers.length > 0 && receivers.length > 0) {
+            let payer = payers[0];
+            let receiver = receivers[0];
+
+            const amount = Math.min(payer.amount, receiver.amount);
+
+            transactions.push({ from: payer.id, to: receiver.id, amount });
+
+            payer.amount -= amount;
+            receiver.amount -= amount;
+
+            if (payer.amount < 0.01) payers.shift();
+            if (receiver.amount < 0.01) receivers.shift();
+        }
+
+        return { toPay, toReceive, transactions };
+    }, [familyDetails]);
+
 
     const familyNameMap = useMemo(() => Object.fromEntries(families.map(f => [f.id, f.name])), [families]);
 
@@ -103,6 +149,13 @@ function ProjectPage() {
             addItem(projectId, itemData);
         }
         setItemModalOpened(false);
+    };
+
+    const handleItemDelete = () => {
+        if (isEditingItem && editingItem) {
+            deleteItem(projectId, editingItem.id);
+            setItemModalOpened(false);
+        }
     };
 
     // FAMILY MODAL HANDLERS
@@ -163,12 +216,23 @@ function ProjectPage() {
         setPaymentModalOpened(false);
     };
 
-    const allTags = [...new Set(items.flatMap((item) => item.tags))];
+    const handlePaymentDelete = () => {
+        if (isEditingPayment && editingPayment) {
+            deletePayment(projectId, editingPayment.id);
+            setPaymentModalOpened(false);
+        }
+    };
+
+    const handleSuggestedTransactionClick = (transaction) => {
+        addPayment(projectId, { ...transaction, paid: false });
+    };
+
+    const allTags = [...new Set([...items.flatMap((item) => item.tags), 'Food', 'Alcohol', 'Transport'])];
 
     return (
         <Container size="md">
-            <Card shadow="sm" p="lg">
-                <Group position="apart" mb="lg">
+            <Card >
+                <Group mb="lg">
                     <Title order={1} align="center">
                         {project.name}
                     </Title>
@@ -190,24 +254,28 @@ function ProjectPage() {
                     </ActionIcon>
                 </Group>
                 <Table mb="lg">
-                    <thead>
-                        <tr>
-                            <th>Family</th>
-                            <th>Members</th>
-                            <th>Balance</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {balances.map((family) => (
-                            <tr key={family.id}>
-                                <td>{family.name}</td>
-                                <td>{family.members}</td>
-                                <td style={{ color: family.balance >= 0 ? 'green' : 'red' }}>
-                                    {formatCurrency(family.balance)}
-                                </td>
-                            </tr>
+                    <Table.Thead>
+                        <Table.Tr>
+                            <Table.Th>Family</Table.Th>
+                            <Table.Th>Members</Table.Th>
+                            <Table.Th>Total Cost</Table.Th>
+                            <Table.Th>Total Paid</Table.Th>
+                            <Table.Th>To Pay/Receive</Table.Th>
+                        </Table.Tr>
+                    </Table.Thead>
+                    <Table.Tbody>
+                        {familyDetails.map((family) => (
+                            <Table.Tr key={family.id}>
+                                <Table.Td>{family.name}</Table.Td>
+                                <Table.Td>{family.members}</Table.Td>
+                                <Table.Td>{formatCurrency(family.familyCost)}</Table.Td>
+                                <Table.Td>{formatCurrency(family.totalPaid)}</Table.Td>
+                                <Table.Td style={{ color: family.initialBalance >= 0 ? 'green' : 'red' }}>
+                                    {formatCurrency(family.initialBalance)}
+                                </Table.Td>
+                            </Table.Tr>
                         ))}
-                    </tbody>
+                    </Table.Tbody>
                 </Table>
 
                 <Group position="apart" mb="md">
@@ -219,86 +287,110 @@ function ProjectPage() {
                 {items.length === 0 ? (
                     <Text align="center">No expense yet. Add one!</Text>
                 ) : (
-                    <Table>
-                        <thead>
-                            <tr>
-                                <th>Description</th>
-                                <th>Value</th>
-                                <th>Paid By</th>
-                                <th>Tags</th>
-                                <th>Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody>
+                    <Table highlightOnHover>
+                        <Table.Thead>
+                            <Table.Tr>
+                                <Table.Th>Description</Table.Th>
+                                <Table.Th>Value</Table.Th>
+                                <Table.Th>Paid By</Table.Th>
+                            </Table.Tr>
+                        </Table.Thead>
+                        <Table.Tbody>
                             {items.map(item => (
-                                <tr key={item.id}>
-                                    <td>{item.description}</td>
-                                    <td>{formatCurrency(item.value)}</td>
-                                    <td>{familyNameMap[item.paidBy] || 'N/A'}</td>
-                                    <td>{item.tags.map(tag => <Badge key={tag} mr={5}>{tag}</Badge>)}</td>
-                                    <td>
-                                        <Group gap="xs">
-                                            <ActionIcon radius="xl"
-                                                color="gray" aria-label="Edit expense" variant="subtle" onClick={() => handleOpenEditItemModal(item)}><IconPencil size={16} /></ActionIcon>
-                                            <ActionIcon radius="xl"
-                                                color="gray" variant="subtle" aria-label="Delete expense" onClick={() => deleteItem(projectId, item.id)}><IconTrash size={16} /></ActionIcon>
-                                        </Group>
-                                    </td>
-                                </tr>
+                                <Table.Tr key={item.id} onClick={() => handleOpenEditItemModal(item)} style={{ cursor: 'pointer' }}>
+                                    <Table.Td>{item.description} {item.tags.map(tag => <Badge key={tag} mr={5}>{tag}</Badge>)}</Table.Td>
+                                    <Table.Td>{formatCurrency(item.value)}</Table.Td>
+                                    <Table.Td>{familyNameMap[item.paidBy] || 'N/A'}</Table.Td>
+
+                                </Table.Tr>
                             ))}
-                        </tbody>
-                        <tfoot>
-                            <tr>
-                                <td><b>Total</b></td>
-                                <td><b>{formatCurrency(totalValue)}</b></td>
-                                <td colSpan={3}></td>
-                            </tr>
-                            <tr>
-                                <td><b>Price per person</b></td>
-                                <td><b>{formatCurrency(valuePerPerson)}</b></td>
-                                <td colSpan={3}></td>
-                            </tr>
-                        </tfoot>
+                        </Table.Tbody>
+                        <Table.Tfoot>
+                            <Table.Tr>
+                                <Table.Td><b>Total</b></Table.Td>
+                                <Table.Td><b>{formatCurrency(totalValue)}</b></Table.Td>
+                                <Table.Td colSpan={2}></Table.Td>
+                            </Table.Tr>
+                            <Table.Tr>
+                                <Table.Td><b>Price per person</b></Table.Td>
+                                <Table.Td><b>{formatCurrency(valuePerPerson)}</b></Table.Td>
+                                <Table.Td colSpan={2}></Table.Td>
+                            </Table.Tr>
+                        </Table.Tfoot>
                     </Table>
                 )}
 
                 <Group position="apart" mb="md" mt="xl">
                     <Title order={3}>Payments</Title>
-                    <ActionIcon radius="xl"
-                        color="gray" aria-label="Add payment" variant="subtle" onClick={handleOpenAddPaymentModal}><IconCirclePlus size={16} /></ActionIcon>
+                    <Group gap="sm">
+                        <ActionIcon radius="xl"
+                            color="gray" aria-label="Add payment" variant="subtle" onClick={handleOpenAddPaymentModal}><IconCirclePlus size={16} /></ActionIcon>
+                        <ActionIcon radius="xl"
+                            color="gray" aria-label="Clear payments" variant="subtle" onClick={() => clearPayments(projectId)}><IconTrash size={16} /></ActionIcon>
+                    </Group>
                 </Group>
+
+                {paymentSummary.toPay?.length > 0 && paymentSummary.toReceive?.length > 0 && <>
+                    <Card withBorder p="md" mb="lg">
+                        <Title order={4} mb="sm">Pending payments</Title>
+                        <SimpleGrid cols={2} spacing="lg">
+                            <div>
+                                <Text size="sm">To Pay</Text>
+                                <List size="sm">
+                                    {paymentSummary.toPay.map(f => (
+                                        <List.Item key={f.id}>{f.name}: <Text c="red" span>{formatCurrency(f.finalBalance)}</Text>
+
+                                        </List.Item>
+                                    ))}
+                                </List>
+                            </div>
+                            <div>
+                                <Text size="sm">To Receive</Text>
+                                <List size="sm">
+                                    {paymentSummary.toReceive.map(f => (
+                                        <List.Item key={f.id}>{f.name}: <Text c="green" span>{formatCurrency(f.finalBalance)}</Text> </List.Item>
+                                    ))}
+                                </List>
+                            </div>
+                        </SimpleGrid>
+
+                        {paymentSummary.transactions?.length > 0 && <>
+                            <Title order={5} mt="md" mb="sm">Suggested Transactions</Title>
+                            <List size="sm">
+                                {paymentSummary.transactions.map((t, i) => (
+                                    <List.Item key={i} onClick={() => handleSuggestedTransactionClick(t)} style={{ cursor: 'pointer' }}>
+                                        {familyNameMap[t.from]} should pay {familyNameMap[t.to]} <Text color="blue" span>{formatCurrency(t.amount)}</Text>
+                                    </List.Item>
+                                ))}
+                            </List>
+                        </>}
+
+                    </Card>
+                </>}
+
 
                 {payments.length === 0 ? (
                     <Text align="center">No payments yet.</Text>
                 ) : (
-                    <Table>
-                        <thead>
-                            <tr>
-                                <th>From</th>
-                                <th>To</th>
-                                <th>Amount</th>
-                                <th>Status</th>
-                                <th>Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody>
+                    <Table highlightOnHover>
+                        <Table.Thead>
+                            <Table.Tr>
+                                <Table.Th>From</Table.Th>
+                                <Table.Th>To</Table.Th>
+                                <Table.Th>Amount</Table.Th>
+                                <Table.Th>Status</Table.Th>
+                            </Table.Tr>
+                        </Table.Thead>
+                        <Table.Tbody>
                             {payments.map(p => (
-                                <tr key={p.id}>
-                                    <td>{familyNameMap[p.from]}</td>
-                                    <td>{familyNameMap[p.to]}</td>
-                                    <td>{formatCurrency(p.amount)}</td>
-                                    <td>{p.paid ? <Badge color="green">Paid</Badge> : <Badge color="orange">Pending</Badge>}</td>
-                                    <td>
-                                        <Group gap="xs">
-                                            <ActionIcon radius="xl"
-                                                color="gray" aria-label="Edit payment" variant="subtle" onClick={() => handleOpenEditPaymentModal(p)}><IconPencil size={16} /></ActionIcon>
-                                            <ActionIcon radius="xl"
-                                                color="gray" aria-label="Delete payment" variant="subtle" onClick={() => deletePayment(projectId, p.id)}><IconTrash size={16} /></ActionIcon>
-                                        </Group>
-                                    </td>
-                                </tr>
+                                <Table.Tr key={p.id} onClick={() => handleOpenEditPaymentModal(p)} style={{ cursor: 'pointer' }}>
+                                    <Table.Td>{familyNameMap[p.from]}</Table.Td>
+                                    <Table.Td>{familyNameMap[p.to]}</Table.Td>
+                                    <Table.Td>{formatCurrency(p.amount)}</Table.Td>
+                                    <Table.Td>{p.paid ? <Badge color="green">Paid</Badge> : <Badge color="orange">Pending</Badge>}</Table.Td>
+                                </Table.Tr>
                             ))}
-                        </tbody>
+                        </Table.Tbody>
                     </Table>
                 )}
             </Card>
@@ -316,9 +408,12 @@ function ProjectPage() {
                     mb="md"
                 />
                 <MultiSelect label="Tags" data={allTags} value={tags} onChange={setTags} creatable searchable getCreateLabel={(query) => `+ Create ${query}`} mb="lg" />
-                <Button onClick={handleItemSubmit} fullWidth>
-                    {isEditingItem ? 'Save Changes' : 'Add Item'}
-                </Button>
+                <Group grow>
+                    <Button onClick={handleItemSubmit} >
+                        {isEditingItem ? 'Save Changes' : 'Add Item'}
+                    </Button>
+                    {isEditingItem && <Button color="red" onClick={handleItemDelete}>Delete</Button>}
+                </Group>
             </Modal>
 
             {/* Manage Families Modal */}
@@ -333,8 +428,8 @@ function ProjectPage() {
                         <NumberInput
                             placeholder="Members"
                             value={family.members}
-                            onChange={(val) => handleFamilyChange(family.id, 'members', val || 1)}
-                            min={1}
+                            onChange={(val) => handleFamilyChange(family.id, 'members', val ?? 1)}
+                            min={0}
                         />
                         <ActionIcon variant="subtle" color="red" onClick={() => handleRemoveFamily(family.id)}>
                             <IconTrash size={16} />
@@ -372,9 +467,12 @@ function ProjectPage() {
                 />
                 <NumberInput label="Amount" value={paymentAmount} onChange={(val) => setPaymentAmount(val || 0)} min={0} precision={2} required mb="md" />
                 <Switch label="Paid" checked={paymentPaid} onChange={(e) => setPaymentPaid(e.currentTarget.checked)} mb="lg" />
-                <Button onClick={handlePaymentSubmit} fullWidth>
-                    {isEditingPayment ? 'Save Changes' : 'Add Payment'}
-                </Button>
+                <Group grow>
+                    <Button onClick={handlePaymentSubmit} >
+                        {isEditingPayment ? 'Save Changes' : 'Add Payment'}
+                    </Button>
+                    {isEditingPayment && <Button color="red" onClick={handlePaymentDelete}>Delete</Button>}
+                </Group>
             </Modal>
         </Container>
     );
