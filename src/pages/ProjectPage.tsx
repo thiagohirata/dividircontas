@@ -4,7 +4,7 @@ import { useStore } from '../store';
 import { useState, useMemo, useEffect } from 'react';
 import { Card, Title, Text, Button, Modal, TextInput, NumberInput, Select, MultiSelect, Table, Container, Group, Badge, ActionIcon, SimpleGrid, Switch } from '@mantine/core';
 import { useClipboard } from '@mantine/hooks';
-import { IconPencil, IconTrash, IconCopy } from '@tabler/icons-react';
+import { IconPencil, IconTrash, IconCopy, IconSettings, IconCirclePlus } from '@tabler/icons-react';
 
 const formatCurrency = (amount) => {
     return new Intl.NumberFormat('pt-BR', {
@@ -172,18 +172,18 @@ function ProjectPage() {
                     <Title order={1} align="center">
                         {project.name}
                     </Title>
-                    <Button 
+                    <Button
                         onClick={() => clipboard.copy(getProjectAsState(projectId))}
-                        variant="light"
-                        leftIcon={<IconCopy size={16} />}
-                    >
-                        {clipboard.copied ? 'Copied!' : 'Copy State'}
+                        variant="subtle">
+                        <IconCopy size={16} />
                     </Button>
                 </Group>
 
                 <Group position="apart" mb="md">
                     <Title order={3}>Families</Title>
-                    <Button onClick={handleOpenFamiliesModal}>Manage Families</Button>
+                    <ActionIcon variant="subtle" onClick={handleOpenFamiliesModal} >
+                        <IconSettings size={16} />
+                    </ActionIcon>
                 </Group>
                 <Table mb="lg">
                     <thead>
@@ -208,7 +208,7 @@ function ProjectPage() {
 
                 <Group position="apart" mb="md">
                     <Title order={3}>Items</Title>
-                    <Button onClick={handleOpenAddItemModal}>Add Item</Button>
+                    <ActionIcon variant="subtle" onClick={handleOpenAddItemModal}><IconCirclePlus size={16} /></ActionIcon >
                 </Group>
 
                 {items.length === 0 ? (
@@ -233,8 +233,8 @@ function ProjectPage() {
                                     <td>{item.tags.map(tag => <Badge key={tag} mr={5}>{tag}</Badge>)}</td>
                                     <td>
                                         <Group spacing="xs">
-                                            <ActionIcon onClick={() => handleOpenEditItemModal(item)}><IconPencil size={16} /></ActionIcon>
-                                            <ActionIcon onClick={() => deleteItem(projectId, item.id)} color="red"><IconTrash size={16} /></ActionIcon>
+                                            <ActionIcon variant="subtle" onClick={() => handleOpenEditItemModal(item)}><IconPencil size={16} /></ActionIcon>
+                                            <ActionIcon variant="subtle" onClick={() => deleteItem(projectId, item.id)} color="red"><IconTrash size={16} /></ActionIcon>
                                         </Group>
                                     </td>
                                 </tr>
@@ -257,7 +257,7 @@ function ProjectPage() {
 
                 <Group position="apart" mb="md" mt="xl">
                     <Title order={3}>Payments</Title>
-                    <Button onClick={handleOpenAddPaymentModal}>Add Payment</Button>
+                    <ActionIcon variant="subtle" onClick={handleOpenAddPaymentModal}><IconCirclePlus size={16} /></ActionIcon>
                 </Group>
 
                 {payments.length === 0 ? (
@@ -282,8 +282,8 @@ function ProjectPage() {
                                     <td>{p.paid ? <Badge color="green">Paid</Badge> : <Badge color="orange">Pending</Badge>}</td>
                                     <td>
                                         <Group spacing="xs">
-                                            <ActionIcon onClick={() => handleOpenEditPaymentModal(p)}><IconPencil size={16} /></ActionIcon>
-                                            <ActionIcon onClick={() => deletePayment(projectId, p.id)} color="red"><IconTrash size={16} /></ActionIcon>
+                                            <ActionIcon variant="subtle" onClick={() => handleOpenEditPaymentModal(p)}><IconPencil size={16} /></ActionIcon>
+                                            <ActionIcon variant="subtle" onClick={() => deletePayment(projectId, p.id)} color="red"><IconTrash size={16} /></ActionIcon>
                                         </Group>
                                     </td>
                                 </tr>
@@ -295,20 +295,20 @@ function ProjectPage() {
 
             {/* Item Modal */}
             <Modal opened={itemModalOpened} onClose={() => setItemModalOpened(false)} title={isEditingItem ? 'Edit Item' : 'Add New Item'}>
-                 <TextInput label="Description" placeholder="Enter item description" value={description} onChange={(e) => setDescription(e.currentTarget.value)} required mb="md" />
-                 <NumberInput label="Value" value={value} onChange={(val) => setValue(val || 0)} min={0} precision={2} required mb="md" />
-                 <Select
+                <TextInput label="Description" placeholder="Enter item description" value={description} onChange={(e) => setDescription(e.currentTarget.value)} required mb="md" />
+                <NumberInput label="Value" value={value} onChange={(val) => setValue(val || 0)} min={0} precision={2} required mb="md" />
+                <Select
                     label="Paid By"
                     data={families.map(f => ({ value: f.id, label: f.name }))}
                     value={paidBy}
                     onChange={setPaidBy}
                     required
                     mb="md"
-                 />
-                 <MultiSelect label="Tags" data={allTags} value={tags} onChange={setTags} creatable searchable getCreateLabel={(query) => `+ Create ${query}`} mb="lg" />
-                 <Button onClick={handleItemSubmit} fullWidth>
-                     {isEditingItem ? 'Save Changes' : 'Add Item'}
-                 </Button>
+                />
+                <MultiSelect label="Tags" data={allTags} value={tags} onChange={setTags} creatable searchable getCreateLabel={(query) => `+ Create ${query}`} mb="lg" />
+                <Button onClick={handleItemSubmit} fullWidth>
+                    {isEditingItem ? 'Save Changes' : 'Add Item'}
+                </Button>
             </Modal>
 
             {/* Manage Families Modal */}
@@ -326,7 +326,7 @@ function ProjectPage() {
                             onChange={(val) => handleFamilyChange(family.id, 'members', val || 1)}
                             min={1}
                         />
-                        <ActionIcon color="red" onClick={() => handleRemoveFamily(family.id)}>
+                        <ActionIcon variant="subtle" color="red" onClick={() => handleRemoveFamily(family.id)}>
                             <IconTrash size={16} />
                         </ActionIcon>
                     </SimpleGrid>
