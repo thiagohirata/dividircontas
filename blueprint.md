@@ -19,10 +19,12 @@ This application helps a group of people to split the bills for an event, like a
 *   The family list now shows a column with the pending balance for each family, considering their balance from items and payments.
 *   Monetary amounts in tables are now formatted as currency for better readability.
 *   The items table now shows the price per person, in addition to the total value.
+*   Export the current state of a project as a serialized string to the clipboard.
+*   Create a new project by importing a previously serialized state.
 
 ## Current Plan
 
-*   The requested UI improvements have been implemented. The next steps will focus on improving the user experience and adding more advanced features.
+*   The serialization and deserialization features have been implemented. The next steps will focus on improving the user experience and adding more advanced features.
 *   Refine the user interface for a more intuitive and visually appealing experience.
 *   Implement a summary view to show the final transfers needed to settle all debts.
 *   Add more detailed reporting and filtering options for items and payments.

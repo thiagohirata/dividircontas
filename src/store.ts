@@ -10,7 +10,7 @@ const updateTimestamp = (project) => ({
 
 export const useStore = create(
   persist(
-    (set) => ({
+    (set, get) => ({
         projects: [],
         addProject: (project) => {
             const newProject = {
@@ -23,6 +23,26 @@ export const useStore = create(
             };
             set((state) => ({ projects: [...state.projects, newProject] }));
             return newProject;
+        },
+
+        addProjectFromState: (serializedState) => {
+            const projectData = JSON.parse(serializedState);
+            if (!projectData.name || !projectData.families || !projectData.items || !projectData.payments) {
+                throw new Error("Invalid project state");
+            }
+            const newProject = {
+                ...projectData,
+                id: uuidv4(), // Assign a new ID
+                lastUpdated: new Date().toISOString(),
+            };
+            set((state) => ({ projects: [...state.projects, newProject] }));
+            return newProject;
+        },
+
+        getProjectAsState: (projectId) => {
+            const project = get().projects.find(p => p.id === projectId);
+            if (!project) return null;
+            return JSON.stringify(project);
         },
 
         updateProject: (projectId, updatedProject) => set((state) => ({

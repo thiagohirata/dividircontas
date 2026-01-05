@@ -3,7 +3,8 @@ import { useParams } from 'react-router-dom';
 import { useStore } from '../store';
 import { useState, useMemo, useEffect } from 'react';
 import { Card, Title, Text, Button, Modal, TextInput, NumberInput, Select, MultiSelect, Table, Container, Group, Badge, ActionIcon, SimpleGrid, Switch } from '@mantine/core';
-import { IconPencil, IconTrash } from '@tabler/icons-react';
+import { useClipboard } from '@mantine/hooks';
+import { IconPencil, IconTrash, IconCopy } from '@tabler/icons-react';
 
 const formatCurrency = (amount) => {
     return new Intl.NumberFormat('pt-BR', {
@@ -14,8 +15,9 @@ const formatCurrency = (amount) => {
 
 function ProjectPage() {
     const { id: projectId } = useParams();
-    const { projects, updateProject, addItem, updateItem, deleteItem, addPayment, updatePayment, deletePayment } = useStore();
+    const { projects, updateProject, addItem, updateItem, deleteItem, addPayment, updatePayment, deletePayment, getProjectAsState } = useStore();
     const project = useStore(state => state.projects.find(p => p.id === projectId));
+    const clipboard = useClipboard({ timeout: 500 });
 
     // Item Modal State
     const [itemModalOpened, setItemModalOpened] = useState(false);
@@ -164,11 +166,20 @@ function ProjectPage() {
     const allTags = [...new Set(items.flatMap((item) => item.tags))];
 
     return (
-        <Container size="md" style={{ marginTop: '2rem' }}>
+        <Container size="md">
             <Card shadow="sm" p="lg">
-                <Title order={1} align="center" mb="lg">
-                    {project.name}
-                </Title>
+                <Group position="apart" mb="lg">
+                    <Title order={1} align="center">
+                        {project.name}
+                    </Title>
+                    <Button 
+                        onClick={() => clipboard.copy(getProjectAsState(projectId))}
+                        variant="light"
+                        leftIcon={<IconCopy size={16} />}
+                    >
+                        {clipboard.copied ? 'Copied!' : 'Copy State'}
+                    </Button>
+                </Group>
 
                 <Group position="apart" mb="md">
                     <Title order={3}>Families</Title>

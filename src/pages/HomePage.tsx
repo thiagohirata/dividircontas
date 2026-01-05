@@ -16,9 +16,14 @@ function HomePage() {
         <Text align="center" mb="xl">
           Welcome! Create a new project or select an existing one to manage your shared expenses.
         </Text>
-        <Button component={Link} to="/new-project" fullWidth>
-          Create New Project
-        </Button>
+        <Group grow>
+          <Button component={Link} to="/new-project">
+            Create New Project
+          </Button>
+          <Button component={Link} to="/new-from-state" variant="outline">
+            Create from State
+          </Button>
+        </Group>
       </Card>
 
       {projects.length > 0 && (
