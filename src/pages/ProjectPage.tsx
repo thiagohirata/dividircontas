@@ -5,6 +5,13 @@ import { useState, useMemo, useEffect } from 'react';
 import { Card, Title, Text, Button, Modal, TextInput, NumberInput, Select, MultiSelect, Table, Container, Group, Badge, ActionIcon, SimpleGrid, Switch } from '@mantine/core';
 import { IconPencil, IconTrash } from '@tabler/icons-react';
 
+const formatCurrency = (amount) => {
+    return new Intl.NumberFormat('pt-BR', {
+        style: 'currency',
+        currency: 'BRL',
+    }).format(amount);
+};
+
 function ProjectPage() {
     const { id: projectId } = useParams();
     const { projects, updateProject, addItem, updateItem, deleteItem, addPayment, updatePayment, deletePayment } = useStore();
@@ -154,7 +161,7 @@ function ProjectPage() {
         setPaymentModalOpened(false);
     };
 
-    const allTags = [...new Set(['Food', 'Alcohol', ...items.flatMap((item) => item.tags)])];
+    const allTags = [...new Set(items.flatMap((item) => item.tags))];
 
     return (
         <Container size="md" style={{ marginTop: '2rem' }}>
@@ -181,7 +188,7 @@ function ProjectPage() {
                                 <td>{family.name}</td>
                                 <td>{family.members}</td>
                                 <td style={{ color: family.balance >= 0 ? 'green' : 'red' }}>
-                                    {family.balance.toFixed(2)}
+                                    {formatCurrency(family.balance)}
                                 </td>
                             </tr>
                         ))}
@@ -210,7 +217,7 @@ function ProjectPage() {
                             {items.map(item => (
                                 <tr key={item.id}>
                                     <td>{item.description}</td>
-                                    <td>{item.value.toFixed(2)}</td>
+                                    <td>{formatCurrency(item.value)}</td>
                                     <td>{familyNameMap[item.paidBy] || 'N/A'}</td>
                                     <td>{item.tags.map(tag => <Badge key={tag} mr={5}>{tag}</Badge>)}</td>
                                     <td>
@@ -225,7 +232,12 @@ function ProjectPage() {
                         <tfoot>
                             <tr>
                                 <td><b>Total</b></td>
-                                <td><b>{totalValue.toFixed(2)}</b></td>
+                                <td><b>{formatCurrency(totalValue)}</b></td>
+                                <td colSpan={3}></td>
+                            </tr>
+                            <tr>
+                                <td><b>Price per person</b></td>
+                                <td><b>{formatCurrency(valuePerPerson)}</b></td>
                                 <td colSpan={3}></td>
                             </tr>
                         </tfoot>
@@ -255,7 +267,7 @@ function ProjectPage() {
                                 <tr key={p.id}>
                                     <td>{familyNameMap[p.from]}</td>
                                     <td>{familyNameMap[p.to]}</td>
-                                    <td>{p.amount.toFixed(2)}</td>
+                                    <td>{formatCurrency(p.amount)}</td>
                                     <td>{p.paid ? <Badge color="green">Paid</Badge> : <Badge color="orange">Pending</Badge>}</td>
                                     <td>
                                         <Group spacing="xs">
@@ -272,20 +284,20 @@ function ProjectPage() {
 
             {/* Item Modal */}
             <Modal opened={itemModalOpened} onClose={() => setItemModalOpened(false)} title={isEditingItem ? 'Edit Item' : 'Add New Item'}>
-                <TextInput label="Description" placeholder="Enter item description" value={description} onChange={(e) => setDescription(e.currentTarget.value)} required mb="md" />
-                <NumberInput label="Value" value={value} onChange={(val) => setValue(val || 0)} min={0} precision={2} required mb="md" />
-                <Select
+                 <TextInput label="Description" placeholder="Enter item description" value={description} onChange={(e) => setDescription(e.currentTarget.value)} required mb="md" />
+                 <NumberInput label="Value" value={value} onChange={(val) => setValue(val || 0)} min={0} precision={2} required mb="md" />
+                 <Select
                     label="Paid By"
                     data={families.map(f => ({ value: f.id, label: f.name }))}
                     value={paidBy}
                     onChange={setPaidBy}
                     required
                     mb="md"
-                />
-                <MultiSelect label="Tags" data={allTags} value={tags} onChange={setTags} creatable searchable getCreateLabel={(query) => `+ Create ${query}`} mb="lg" />
-                <Button onClick={handleItemSubmit} fullWidth>
-                    {isEditingItem ? 'Save Changes' : 'Add Item'}
-                </Button>
+                 />
+                 <MultiSelect label="Tags" data={allTags} value={tags} onChange={setTags} creatable searchable getCreateLabel={(query) => `+ Create ${query}`} mb="lg" />
+                 <Button onClick={handleItemSubmit} fullWidth>
+                     {isEditingItem ? 'Save Changes' : 'Add Item'}
+                 </Button>
             </Modal>
 
             {/* Manage Families Modal */}
@@ -300,8 +312,8 @@ function ProjectPage() {
                         <NumberInput
                             placeholder="Members"
                             value={family.members}
-                            onChange={(val) => handleFamilyChange(family.id, 'members', val ?? 1)}
-                            min={0}
+                            onChange={(val) => handleFamilyChange(family.id, 'members', val || 1)}
+                            min={1}
                         />
                         <ActionIcon color="red" onClick={() => handleRemoveFamily(family.id)}>
                             <IconTrash size={16} />

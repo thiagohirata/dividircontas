@@ -15,13 +15,15 @@ This application helps a group of people to split the bills for an event, like a
 *   The item list is updated, showing the total value of the project.
 *   The user may add a tag for an item, creating a new tag or using a previously created tag.
 *   The app calculates how much each person should pay and how much they should receive.
+*   Create payments between families with a value and a state (pending or paid).
+*   The family list now shows a column with the pending balance for each family, considering their balance from items and payments.
+*   Monetary amounts in tables are now formatted as currency for better readability.
+*   The items table now shows the price per person, in addition to the total value.
 
 ## Current Plan
 
-*   Install dependencies: `react-router-dom`, `@mantine/core`, `@mantine/hooks`, and `zustand`.
-*   Create the basic file and folder structure.
-*   Implement the project creation screen.
-*   Implement the main screen.
-*   Implement the "add new item" functionality.
-*   Implement the bill calculation logic.
-*   Style the application using Mantine.
+*   The requested UI improvements have been implemented. The next steps will focus on improving the user experience and adding more advanced features.
+*   Refine the user interface for a more intuitive and visually appealing experience.
+*   Implement a summary view to show the final transfers needed to settle all debts.
+*   Add more detailed reporting and filtering options for items and payments.
+*   Write tests for the new features.
