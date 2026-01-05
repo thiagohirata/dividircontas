@@ -4,7 +4,7 @@ import { useStore } from '../store';
 import { useState, useMemo, useEffect } from 'react';
 import { Card, Title, Text, Button, Modal, TextInput, NumberInput, Select, MultiSelect, Table, Container, Group, Badge, ActionIcon, SimpleGrid, Switch } from '@mantine/core';
 import { useClipboard } from '@mantine/hooks';
-import { IconPencil, IconTrash, IconCopy, IconSettings, IconCirclePlus } from '@tabler/icons-react';
+import { IconPencil, IconTrash, IconBraces, IconSettings, IconCirclePlus } from '@tabler/icons-react';
 
 const formatCurrency = (amount) => {
     return new Intl.NumberFormat('pt-BR', {
@@ -172,16 +172,20 @@ function ProjectPage() {
                     <Title order={1} align="center">
                         {project.name}
                     </Title>
-                    <Button
+                    <ActionIcon
                         onClick={() => clipboard.copy(getProjectAsState(projectId))}
-                        variant="subtle">
-                        <IconCopy size={16} />
-                    </Button>
+                        variant="subtle"
+                        radius="xl"
+                        color="gray"
+                        aria-label="Copy state">
+                        <IconBraces size={20} />
+                    </ActionIcon>
                 </Group>
 
                 <Group position="apart" mb="md">
                     <Title order={3}>Families</Title>
-                    <ActionIcon variant="subtle" onClick={handleOpenFamiliesModal} >
+                    <ActionIcon variant="subtle" radius="xl"
+                        color="gray" aria-label="New family" onClick={handleOpenFamiliesModal} >
                         <IconSettings size={16} />
                     </ActionIcon>
                 </Group>
@@ -207,12 +211,13 @@ function ProjectPage() {
                 </Table>
 
                 <Group position="apart" mb="md">
-                    <Title order={3}>Items</Title>
-                    <ActionIcon variant="subtle" onClick={handleOpenAddItemModal}><IconCirclePlus size={16} /></ActionIcon >
+                    <Title order={3}>Expenses</Title>
+                    <ActionIcon radius="xl"
+                        color="gray" aria-label="New expense" variant="subtle" onClick={handleOpenAddItemModal}><IconCirclePlus size={16} /></ActionIcon >
                 </Group>
 
                 {items.length === 0 ? (
-                    <Text align="center">No items yet. Add one!</Text>
+                    <Text align="center">No expense yet. Add one!</Text>
                 ) : (
                     <Table>
                         <thead>
@@ -232,9 +237,11 @@ function ProjectPage() {
                                     <td>{familyNameMap[item.paidBy] || 'N/A'}</td>
                                     <td>{item.tags.map(tag => <Badge key={tag} mr={5}>{tag}</Badge>)}</td>
                                     <td>
-                                        <Group spacing="xs">
-                                            <ActionIcon variant="subtle" onClick={() => handleOpenEditItemModal(item)}><IconPencil size={16} /></ActionIcon>
-                                            <ActionIcon variant="subtle" onClick={() => deleteItem(projectId, item.id)} color="red"><IconTrash size={16} /></ActionIcon>
+                                        <Group gap="xs">
+                                            <ActionIcon radius="xl"
+                                                color="gray" aria-label="Edit expense" variant="subtle" onClick={() => handleOpenEditItemModal(item)}><IconPencil size={16} /></ActionIcon>
+                                            <ActionIcon radius="xl"
+                                                color="gray" variant="subtle" aria-label="Delete expense" onClick={() => deleteItem(projectId, item.id)}><IconTrash size={16} /></ActionIcon>
                                         </Group>
                                     </td>
                                 </tr>
@@ -257,7 +264,8 @@ function ProjectPage() {
 
                 <Group position="apart" mb="md" mt="xl">
                     <Title order={3}>Payments</Title>
-                    <ActionIcon variant="subtle" onClick={handleOpenAddPaymentModal}><IconCirclePlus size={16} /></ActionIcon>
+                    <ActionIcon radius="xl"
+                        color="gray" aria-label="Add payment" variant="subtle" onClick={handleOpenAddPaymentModal}><IconCirclePlus size={16} /></ActionIcon>
                 </Group>
 
                 {payments.length === 0 ? (
@@ -281,9 +289,11 @@ function ProjectPage() {
                                     <td>{formatCurrency(p.amount)}</td>
                                     <td>{p.paid ? <Badge color="green">Paid</Badge> : <Badge color="orange">Pending</Badge>}</td>
                                     <td>
-                                        <Group spacing="xs">
-                                            <ActionIcon variant="subtle" onClick={() => handleOpenEditPaymentModal(p)}><IconPencil size={16} /></ActionIcon>
-                                            <ActionIcon variant="subtle" onClick={() => deletePayment(projectId, p.id)} color="red"><IconTrash size={16} /></ActionIcon>
+                                        <Group gap="xs">
+                                            <ActionIcon radius="xl"
+                                                color="gray" aria-label="Edit payment" variant="subtle" onClick={() => handleOpenEditPaymentModal(p)}><IconPencil size={16} /></ActionIcon>
+                                            <ActionIcon radius="xl"
+                                                color="gray" aria-label="Delete payment" variant="subtle" onClick={() => deletePayment(projectId, p.id)}><IconTrash size={16} /></ActionIcon>
                                         </Group>
                                     </td>
                                 </tr>

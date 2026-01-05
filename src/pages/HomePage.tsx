@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useStore } from '../store';
 import { Card, Title, Text, Button, Container, SimpleGrid, Group } from '@mantine/core';
 import { format } from 'date-fns';
+import { IconBraces } from '@tabler/icons-react';
 
 function HomePage() {
   const projects = useStore((state) => state.projects);
@@ -20,7 +21,7 @@ function HomePage() {
           <Button component={Link} to="/new-project">
             Create New Project
           </Button>
-          <Button component={Link} to="/new-from-state" variant="outline">
+          <Button component={Link} to="/new-from-state" variant="outline" leftSection={<IconBraces size={16}/>}>
             Create from State
           </Button>
         </Group>
