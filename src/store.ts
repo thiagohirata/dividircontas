@@ -149,6 +149,14 @@ export const useStore = create(
                     : project
             ),
         })),
+
+        clearPayments: (projectId) => set((state) => ({
+            projects: state.projects.map(project =>
+                project.id === projectId
+                    ? updateTimestamp({ ...project, payments: [] })
+                    : project
+            ),
+        })),
     }),
     {
       name: 'bill-splitting-storage',
